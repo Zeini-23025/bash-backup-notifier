@@ -99,6 +99,38 @@ create_config() {
     echo "Settings created: $CONFIG_PATH"
 }
 
+# setup_cron - Install cron if it is missing, then make sure it is running.
+# A problem here is only a warning: the backup can still be started by hand.
+setup_cron() {
+    local answer="" service
+
+    if ! command -v cron >/dev/null && ! command -v crond >/dev/null; then
+        echo "cron is not installed. It is needed for the daily backup."
+        echo "Type yes to install it now:"
+        read -r answer || true
+        if [[ "$answer" != "yes" ]]; then
+            echo "Warning: without cron, nothing will run at night."
+            return 0
+        fi
+        if command -v pacman >/dev/null; then
+            pacman -S --needed --noconfirm cronie || true
+        elif command -v apt-get >/dev/null; then
+            apt-get install -y cron || true
+        fi
+    fi
+
+    # The service is named cronie on Arch, cron on Debian and Ubuntu.
+    for service in cronie cron crond; do
+        if systemctl cat "$service.service" >/dev/null 2>&1; then
+            if systemctl enable --now "$service.service"; then
+                echo "Daily backup active: every day at 01:30."
+                return 0
+            fi
+        fi
+    done
+    echo "Warning: cron could not be started, so nothing will run at night."
+}
+
 do_install() {
     local tool
     need_root
@@ -122,11 +154,9 @@ do_install() {
     if [[ ! -d "$SOURCE_DIR" ]]; then
         echo "Warning: the folder to back up does not exist: $SOURCE_DIR"
     fi
-    # The service is named cron on Debian and Ubuntu, crond on Arch.
-    if ! command -v cron >/dev/null && ! command -v crond >/dev/null; then
-        echo "Warning: cron is not installed, so nothing will run at night."
-        echo "  Arch:          sudo pacman -S cronie && sudo systemctl enable --now cronie"
-        echo "  Debian/Ubuntu: sudo apt install cron"
+    # The tests must never change the real system.
+    if [[ -z "$ROOT" ]]; then
+        setup_cron
     fi
     echo "Test it now: sudo $SCRIPT_PATH"
 }
