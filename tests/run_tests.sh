@@ -188,7 +188,8 @@ mkdir -p "$PROJECT"
 cp -r "$(dirname "$SCRIPT")"/{setup.sh,backup_notify.sh,cron.d,backup-notify.conf.example} "$PROJECT"
 
 run_setup() {
-    SETUP_ROOT="$FAKE" bash "$PROJECT/setup.sh" "$@" >"$WORK/setup.out" 2>&1
+    # The dead proxy guarantees that nothing reaches Discord or Slack.
+    https_proxy="http://127.0.0.1:1" SETUP_ROOT="$FAKE" bash "$PROJECT/setup.sh" "$@" >"$WORK/setup.out" 2>&1
     CODE=$?
 }
 said() { grep -qF -- "$1" "$WORK/setup.out"; }
@@ -202,8 +203,11 @@ echo "LOCK_FILE=\"$WORK/test.lock\"" >>"$PROJECT/backup-notify.conf.example"
 CONF="$FAKE/etc/backup-notify.conf"
 
 run_setup install <<<'https://example.com/$(id)'
-check "install: unsafe URL refused" code_is 1
-check "install: no settings written after refusal" test ! -e "$CONF"
+check "install: unsafe URL refused" said "not a valid webhook URL"
+check "install: unsafe URL not saved" grep -q CHANGE_ME "$CONF"
+check "install: works without a webhook" code_is 0
+check "install: first backup done" name_ok
+check "install: existing site not changed" grep -qx hello "$WORK/www/index.html"
 
 run_setup install <<<"https://hooks.slack.com/services/AAA/BBB"
 check "install: exit code 0" code_is 0
@@ -226,7 +230,7 @@ check "second install: settings kept" grep -qF "$URL" "$CONF"
 
 run_setup where
 check "where: shows the backup folder" said "$WORK/dest"
-check "where: counts the backups" said "Number of backups: 1"
+check "where: counts the backups" said "Number of backups: $(ls "$WORK/dest" | wc -l)"
 
 run_setup uninstall
 check "uninstall: program removed" test ! -e "$FAKE/usr/local/bin/backup_notify.sh"
@@ -245,6 +249,18 @@ check "uninstall -all: settings deleted" test ! -e "$CONF"
 check "uninstall -all: log deleted" test ! -e "$WORK/test.log"
 check "uninstall -all: only the unrelated file is left" test "$(ls -A "$WORK/dest")" = other.txt
 check "uninstall -all: site not touched" test -f "$WORK/www/index.html"
+
+rm -r "$WORK/www"
+run_setup install </dev/null
+check "no site: example created" grep -q "Example site" "$WORK/www/index.html"
+check "no site: install succeeds" code_is 0
+run_setup uninstall -all <<<"yes"
+check "uninstall -all: example site removed" test ! -e "$WORK/www"
+
+run_setup install </dev/null
+echo "changed" >>"$WORK/www/index.html"
+run_setup uninstall -all <<<"yes"
+check "uninstall -all: changed example kept" test -f "$WORK/www/index.html"
 
 echo
 echo "Failed tests: $FAILURES"
