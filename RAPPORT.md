@@ -15,6 +15,9 @@ sudo mkdir -p -m 700 /var/backups/www
 sudo nano /etc/backup-notify.conf     # mettre la vraie URL du webhook
 ```
 
+Le script lit uniquement `/etc/backup-notify.conf`. Modifier une copie dans le
+dossier du projet n'a aucun effet.
+
 ## 2. Tests
 
 Tests automatiques, sans root (`python3` simule le webhook) :

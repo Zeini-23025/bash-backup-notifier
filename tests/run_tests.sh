@@ -35,7 +35,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         with open(work + "/received.txt", "ab") as out:
             out.write(body + b"\n")
-        self.send_response(204)
+        self.send_response(404 if self.path == "/deleted" else 204)
         self.end_headers()
 
     def log_message(self, *args):
@@ -164,6 +164,18 @@ run_script
 check "webhook down: backup still succeeds" code_is 0
 check "webhook down: archive exists" archive_ok
 check "webhook down: WARN in log" logged "[WARN] Webhook unavailable"
+
+setup
+echo "WEBHOOK_URL=\"${URL%/hook}/deleted\"" >>"$WORK/test.conf"
+run_script
+check "webhook deleted: backup still succeeds" code_is 0
+check "webhook deleted: HTTP code in log" logged "(HTTP 404)"
+
+setup
+echo 'WEBHOOK_URL="https://discord.com/api/webhooks/CHANGE_ME"' >>"$WORK/test.conf"
+run_script
+check "example URL: backup still succeeds" code_is 0
+check "example URL: log names the file" logged "not set in $WORK/test.conf"
 
 rm "$WORK/test.conf"
 run_script

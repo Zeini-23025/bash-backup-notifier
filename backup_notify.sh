@@ -75,10 +75,11 @@ json_escape() {
 # It always returns 0: a broken webhook must never make the backup fail.
 notify() {
     local field="content"      # Discord expects "content"
-    local payload
+    local payload http_code
 
-    if [[ -z "$WEBHOOK_URL" ]]; then
-        log WARN "WEBHOOK_URL is empty, notification not sent"
+    # Name the file in the message: editing the wrong copy is an easy mistake.
+    if [[ -z "$WEBHOOK_URL" || "$WEBHOOK_URL" == *CHANGE_ME* ]]; then
+        log WARN "WEBHOOK_URL is not set in $CONFIG_FILE, notification not sent"
         return 0
     fi
 
@@ -89,13 +90,15 @@ notify() {
 
     # The URL is a secret. We give it to curl through stdin (--config -)
     # because command arguments are visible to every user with "ps".
-    if printf 'url = "%s"\n' "$WEBHOOK_URL" | curl --config - \
+    # curl prints the HTTP code of the answer (000 = no answer at all).
+    if http_code="$(printf 'url = "%s"\n' "$WEBHOOK_URL" | curl --config - \
         --silent --fail --output /dev/null --max-time 10 \
+        --write-out '%{http_code}' \
         --header 'Content-Type: application/json' \
-        --data "$payload"; then
+        --data "$payload")"; then
         log INFO "Notification sent"
     else
-        log WARN "Webhook unavailable, notification not sent"
+        log WARN "Webhook unavailable (HTTP $http_code), notification not sent"
     fi
     return 0
 }
