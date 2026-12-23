@@ -8,11 +8,10 @@ les archives de plus de 30 jours et envoie le résultat sur Discord ou Slack.
 Depuis le dossier du projet :
 
 ```bash
-sudo install -m 755 backup_notify.sh /usr/local/bin/backup_notify.sh
-sudo install -m 600 backup-notify.conf.example /etc/backup-notify.conf
-sudo install -m 644 cron.d/backup-notify /etc/cron.d/backup-notify
-sudo mkdir -p -m 700 /var/backups/www
-sudo nano /etc/backup-notify.conf     # mettre la vraie URL du webhook
+sudo bash setup.sh install          # demande l'URL du webhook
+sudo bash setup.sh where            # affiche l'emplacement de chaque fichier
+sudo bash setup.sh uninstall        # garde configuration, log et archives
+sudo bash setup.sh uninstall -all   # supprime tout, après confirmation
 ```
 
 Le script lit uniquement `/etc/backup-notify.conf`. Modifier une copie dans le

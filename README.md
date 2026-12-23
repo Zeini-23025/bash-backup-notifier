@@ -15,7 +15,20 @@ result to Discord or Slack.
 | 2 | Source directory not found |
 | 3 | Not enough disk space |
 
-Installation, tests and technical choices: see [RAPPORT.md](RAPPORT.md) (French).
+## Commands
+
+```bash
+sudo bash setup.sh install          # install or update
+sudo bash setup.sh where            # show where every file is
+sudo bash setup.sh uninstall        # keep settings, log and backups
+sudo bash setup.sh uninstall -all   # delete everything (asks first)
+```
+
+Your site (`SOURCE_DIR`) is never deleted.
+
+## More
+
+Tests and technical choices: see [RAPPORT.md](RAPPORT.md) (French).
 
 Run the tests: `bash tests/run_tests.sh`
 

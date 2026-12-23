@@ -181,6 +181,71 @@ rm "$WORK/test.conf"
 run_script
 check "missing configuration: exit code 1" code_is 1
 
+# --- setup.sh, in a temporary directory instead of the real system ---
+PROJECT="$WORK/project"
+FAKE="$WORK/root"
+mkdir -p "$PROJECT"
+cp -r "$(dirname "$SCRIPT")"/{setup.sh,backup_notify.sh,cron.d,backup-notify.conf.example} "$PROJECT"
+
+run_setup() {
+    SETUP_ROOT="$FAKE" bash "$PROJECT/setup.sh" "$@" >"$WORK/setup.out" 2>&1
+    CODE=$?
+}
+said() { grep -qF -- "$1" "$WORK/setup.out"; }
+
+setup
+rmdir "$WORK/dest"
+# The example must point to the temporary directory, never to the real one.
+sed -i -e "s|/var/www|$WORK/www|" -e "s|/var/backups/www|$WORK/dest|" \
+    -e "s|/var/log/backup_notify.log|$WORK/test.log|" "$PROJECT/backup-notify.conf.example"
+echo "LOCK_FILE=\"$WORK/test.lock\"" >>"$PROJECT/backup-notify.conf.example"
+CONF="$FAKE/etc/backup-notify.conf"
+
+run_setup install <<<'https://example.com/$(id)'
+check "install: unsafe URL refused" code_is 1
+check "install: no settings written after refusal" test ! -e "$CONF"
+
+run_setup install <<<"https://hooks.slack.com/services/AAA/BBB"
+check "install: exit code 0" code_is 0
+check "install: program is executable" test -x "$FAKE/usr/local/bin/backup_notify.sh"
+check "install: schedule present" test -f "$FAKE/etc/cron.d/backup-notify"
+check "install: settings mode 600" test "$(stat -c %a "$CONF")" = 600
+check "install: URL saved" grep -qx 'WEBHOOK_URL="https://hooks.slack.com/services/AAA/BBB"' "$CONF"
+check "install: Slack detected" grep -qx 'WEBHOOK_TYPE="slack"' "$CONF"
+check "install: backup folder created" test -d "$WORK/dest"
+
+# The installed program must work with the installed settings.
+echo "WEBHOOK_URL=\"$URL\"" >>"$CONF"
+BACKUP_NOTIFY_CONF="$CONF" bash "$FAKE/usr/local/bin/backup_notify.sh" >/dev/null 2>&1
+CODE=$?
+check "installed program: exit code 0" code_is 0
+check "installed program: archive created" name_ok
+
+run_setup install </dev/null
+check "second install: settings kept" grep -qF "$URL" "$CONF"
+
+run_setup where
+check "where: shows the backup folder" said "$WORK/dest"
+check "where: counts the backups" said "Number of backups: 1"
+
+run_setup uninstall
+check "uninstall: program removed" test ! -e "$FAKE/usr/local/bin/backup_notify.sh"
+check "uninstall: schedule removed" test ! -e "$FAKE/etc/cron.d/backup-notify"
+check "uninstall: settings kept" test -e "$CONF"
+check "uninstall: backups kept" name_ok
+
+run_setup uninstall -all <<<"no"
+check "uninstall -all, answer no: exit code 1" code_is 1
+check "uninstall -all, answer no: backups kept" name_ok
+
+touch "$WORK/dest/other.txt"
+run_setup uninstall -all <<<"yes"
+check "uninstall -all: exit code 0" code_is 0
+check "uninstall -all: settings deleted" test ! -e "$CONF"
+check "uninstall -all: log deleted" test ! -e "$WORK/test.log"
+check "uninstall -all: only the unrelated file is left" test "$(ls -A "$WORK/dest")" = other.txt
+check "uninstall -all: site not touched" test -f "$WORK/www/index.html"
+
 echo
 echo "Failed tests: $FAILURES"
 (( FAILURES == 0 ))
