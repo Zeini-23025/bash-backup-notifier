@@ -1,0 +1,4 @@
+# Daily backup at 01:30.
+# Install as /etc/cron.d/backup-notify (owner root, mode 644).
+# Fields: minute hour day-of-month month day-of-week user command
+30 1 * * * root /usr/local/bin/backup_notify.sh

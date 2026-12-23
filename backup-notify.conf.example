@@ -1,0 +1,24 @@
+# Configuration of backup_notify.sh
+# Copy this file to /etc/backup-notify.conf, set mode 600, then edit it.
+# Never commit the real file: the webhook URL is a secret.
+
+# Directory to back up
+SOURCE_DIR="/var/www"
+
+# Where archives are stored (must exist, and must not be inside SOURCE_DIR)
+DEST_DIR="/var/backups/www"
+
+# Log file
+LOG_FILE="/var/log/backup_notify.log"
+
+# Archives older than this number of days are deleted
+RETENTION_DAYS=30
+
+# Minimum free space, in kilobytes (1048576 = 1 GB)
+MIN_FREE_KB=1048576
+
+# "discord" or "slack"
+WEBHOOK_TYPE="discord"
+
+# Webhook URL (replace with the real one)
+WEBHOOK_URL="https://discord.com/api/webhooks/CHANGE_ME"

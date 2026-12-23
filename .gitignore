@@ -1,0 +1,7 @@
+# Real configuration: contains the secret webhook URL
+backup-notify.conf
+
+# Generated files
+*.log
+*.tar.gz
+*.partial
